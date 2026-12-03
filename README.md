@@ -20,6 +20,66 @@ It intentionally keeps:
 
 Roadmap: [ROADMAP.md](ROADMAP.md) · Migration history: [PLAN.md](PLAN.md)
 
+> Known limitations are listed in the [Limitations](#limitations) section below (and under [Current Limitations](#current-limitations)).
+
+## Status and verification
+
+- **Status:** working prototype. Source was reviewed against this description on 2026-12-02.
+- **Unit tests:** `node --test tests/*.test.mjs` was run with Node v22.22.0 (no install step): 231 tests, 231 pass, 0 fail, about 4-8 seconds. The tests cover the planner, batch runner, graph semantics, migrations, graph store, a mocked WebLLM runtime, the PAN bus and the run-session model.
+- **Browser UI: not working at the commit tested (`3f54859`).** When served with `python3 -m http.server` and opened in headless Chromium 149 (Playwright), the page stays blank and the console reports `SyntaxError: Private field '#runNodeViaHttp' must be declared in an enclosing class`. The underlying cause is a syntax error in `js/runtime/http-agent-runtime.js` line 562: `result.summary ?? compactText(text, 280) || "Provider response"` mixes `??` and `||` without parentheses (`node --check js/runtime/http-agent-runtime.js` after copying it to a `.mjs` file shows `Unexpected token '||'`). The unit tests do not import that file, so they do not catch it. No screenshots are included for this reason.
+- **Not verified:** WebGPU / WebLLM inference, the HTTP edge proxy against any real provider, the approval page, and any production or hosted use.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  UI[Web Components] -->|*.requested events| BUS[PAN bus]
+  BUS --> RS[RuntimeService]
+  RS --> PL[Execution planner]
+  RS --> BR[Batch runner]
+  BR --> AD{Adapter}
+  AD --> M[Mock]
+  AD --> W[WebLLM / WebGPU]
+  AD --> H[HTTP edge proxy]
+  H --> C[OpenAI / Anthropic / Gemini]
+  M --> CK[Checkpoint store IndexedDB]
+  RS --> AU[Audit traces in graph metadata]
+```
+
+Human-approval checkpoint handling (`js/runtime/checkpoint-executor.js`) is called only from `js/runtime/mock-agent-runtime.js`; the WebLLM and HTTP runtimes do not reference it in source.
+
+## Quick start
+
+Untested end to end, because the UI does not currently load (see above). Commands that were run successfully:
+
+```bash
+git clone https://github.com/chrisrobison/mindgraph.git
+cd mindgraph
+node --test tests/*.test.mjs        # Node v22.22.0; 231 pass
+python3 -m http.server 4173         # Python 3.11.2; serves the files, but the page is blank until the syntax error above is fixed
+```
+
+The optional edge proxy (`npm run start:edge`) was not run.
+
+## Tests
+
+```bash
+npm test        # same as: node --test tests/*.test.mjs
+```
+
+No dependencies are required. Observed on 2026-12-03 with Node v22.22.0: 231 tests, 231 pass, 0 fail.
+
+## Limitations
+
+- No durable execution: runs, backoff timers and pending approval promises live in tab memory. The IndexedDB approval record survives a reload, but nothing resumes the run.
+- Graph autosave and the workflow library use `localStorage`; IndexedDB is used only for approval checkpoints.
+- Both schema migrations are placeholders, so migration logic is untested against real schema changes.
+- Human-approval checkpoint execution is implemented in the mock runtime only; the WebLLM and HTTP runtimes have no checkpoint handling in source.
+- The planner recomputes in memory; node/edge contracts are not full JSON Schema.
+- No `LICENSE` file in the repository.
+- WebLLM is loaded from a CDN, so first load needs network access.
+- The browser UI currently fails to load because of the syntax error described under Status and verification.
+
 ## Run Locally
 
 Use any static HTTP server (do not open with `file://`).
