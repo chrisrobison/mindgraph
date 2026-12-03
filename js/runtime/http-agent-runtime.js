@@ -559,7 +559,7 @@ export class HttpAgentRuntime extends AgentRuntime {
     }
 
     const text = String(result.text ?? "").trim();
-    const summary = result.summary ?? compactText(text, 280) || "Provider response";
+    const summary = result.summary ?? (compactText(text, 280) || "Provider response");
 
     return {
       summary,

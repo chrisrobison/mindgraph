@@ -26,7 +26,11 @@ Roadmap: [ROADMAP.md](ROADMAP.md) · Migration history: [PLAN.md](PLAN.md)
 
 - **Status:** working prototype. Source was reviewed against this description on 2026-12-02.
 - **Unit tests:** `node --test tests/*.test.mjs` was run with Node v22.22.0 (no install step): 231 tests, 231 pass, 0 fail, about 4-8 seconds. The tests cover the planner, batch runner, graph semantics, migrations, graph store, a mocked WebLLM runtime, the PAN bus and the run-session model.
-- **Browser UI: not working at the commit tested (`3f54859`).** When served with `python3 -m http.server` and opened in headless Chromium 149 (Playwright), the page stays blank and the console reports `SyntaxError: Private field '#runNodeViaHttp' must be declared in an enclosing class`. The underlying cause is a syntax error in `js/runtime/http-agent-runtime.js` line 562: `result.summary ?? compactText(text, 280) || "Provider response"` mixes `??` and `||` without parentheses (`node --check js/runtime/http-agent-runtime.js` after copying it to a `.mjs` file shows `Unexpected token '||'`). The unit tests do not import that file, so they do not catch it. No screenshots are included for this reason.
+- **Unit tests:** now 232 tests, including `tests/syntax.test.mjs`, which parses every tracked JS file as an ES module.
+- **Browser UI:** works. Fixed on 2026-12-03: `js/runtime/http-agent-runtime.js` line 562 mixed `??` and `||` without parentheses, a syntax error that left the page blank. The unit tests did not import that file, so they stayed green; the new syntax test would have caught it. Re-verified by serving the repo with `python3 -m http.server` and opening `index.html` in headless Chromium 149 (Playwright): the workbench renders with no console errors.
+
+![MindGraph workbench with the sample workflow loaded](docs/screenshots/workbench.png)
+
 - **Not verified:** WebGPU / WebLLM inference, the HTTP edge proxy against any real provider, the approval page, and any production or hosted use.
 
 ## Architecture
